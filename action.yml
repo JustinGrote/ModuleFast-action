@@ -37,6 +37,8 @@ runs:
   steps:
     - name: ⚙️ Set ModuleFast Cache Path
       shell: pwsh
+      env:
+        MODULEFAST_SPECIFICATION: ${{ inputs.specification }}
       run: |
         $Destination = '${{ inputs.destination }}'
         if (-not $Destination) {
@@ -46,20 +48,28 @@ runs:
           New-Item -ItemType Directory -Path $Destination | Out-Null
         }
         "MODULEFAST_DESTINATION=$Destination" | Out-File -Append -FilePath $env:GITHUB_ENV
+        $SpecificationHash = [Convert]::ToHexString(
+          [Security.Cryptography.SHA256]::HashData(
+            [Text.Encoding]::UTF8.GetBytes([string]$env:MODULEFAST_SPECIFICATION)
+          )
+        ).ToLowerInvariant()
+        "MODULEFAST_SPECIFICATION_HASH=$SpecificationHash" | Out-File -Append -FilePath $env:GITHUB_ENV
     - name: 💾 Cache Modulefast Modules
       uses: actions/cache@v5
       with:
         path: ${{ env.MODULEFAST_DESTINATION }}
-        key: mfcache-OS:${{ runner.os }}-DEST:${{ env.MODULEFAST_DESTINATION }}-SPEC:${{ inputs.specification }}-PATHHASH:${{ hashFiles(inputs.path) }}-SPECFILEHASH${{ hashFiles('**/*.requires.*')}}-LOCKHASH${{ hashFiles('requires.lock.json')}}
+        key: mfcache-OS:${{ runner.os }}-DEST:${{ env.MODULEFAST_DESTINATION }}-SPEC:${{ env.MODULEFAST_SPECIFICATION_HASH }}-PATHHASH:${{ hashFiles(inputs.path) }}-SPECFILEHASH${{ hashFiles('**/*.requires.*')}}-LOCKHASH${{ hashFiles('requires.lock.json')}}
 
         restore-keys: |
-          mfcache-OS:${{ runner.os }}-DEST:${{ env.MODULEFAST_DESTINATION }}-SPEC:${{ inputs.specification }}-PATHHASH:${{ hashFiles(inputs.path) }}
+          mfcache-OS:${{ runner.os }}-DEST:${{ env.MODULEFAST_DESTINATION }}-SPEC:${{ env.MODULEFAST_SPECIFICATION_HASH }}-PATHHASH:${{ hashFiles(inputs.path) }}
           mfcache-OS:${{ runner.os }}-DEST:${{ env.MODULEFAST_DESTINATION }}
           mfcache-OS:${{ runner.os }}
           mfcache-
 
     - name: "⚡ ModuleFast Install"
       shell: pwsh
+      env:
+        MODULEFAST_SPECIFICATION: ${{ inputs.specification }}
       run: |
         #ModuleFast GitHub Action Bootstrap
         $bootstrapParams = @{
@@ -67,10 +77,9 @@ runs:
           Debug = ${{ runner.debug != 0 && '$true' || '$false' }}
         }
         $imfParams = @{
-          ${{ inputs.specification != 0 && format('Specification=''{0}''', inputs.specification) || '' }}
+          ${{ inputs.specification != 0 && 'Specification=$env:MODULEFAST_SPECIFICATION' || '' }}
           ${{ inputs.path != 0 && format('Path=''{0}''', inputs.path) || '' }}
           ${{ inputs.update != 0 && 'Update=$true' || '' }}
           ${{ format('Destination=''{0}''', env.MODULEFAST_DESTINATION) }}
         }
         ${{ github.action_path }}/action.ps1 $bootstrapParams $imfParams $bootstrapParams.Debug ${{ inputs.args }}
-

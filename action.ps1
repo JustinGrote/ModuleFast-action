@@ -23,7 +23,31 @@ if ($imfParams.Specification -and $imfParams.Path) {
 
 #Process the GHA input string into an array. This is a workaround for the fact that GitHub Actions doesn't support arrays as inputs
 if ($imfParams.Specification) {
-  $imfParams.Specification = $imfParams.Specification -split '\s+' | Where-Object { $PSItem } | ForEach-Object Trim
+  $Specifications = [Collections.Generic.List[string]]::new()
+  $CurrentSpecification = [Text.StringBuilder]::new()
+  $RangeDepth = 0
+
+  foreach ($Character in $imfParams.Specification.GetEnumerator()) {
+    if ([char]::IsWhiteSpace($Character) -and $RangeDepth -eq 0) {
+      if ($CurrentSpecification.Length) {
+        $Specifications.Add($CurrentSpecification.ToString())
+        $CurrentSpecification.Clear() | Out-Null
+      }
+      continue
+    }
+
+    if ($Character -in @('[', '(')) {
+      $RangeDepth++
+    } elseif ($Character -in @(']', ')') -and $RangeDepth -gt 0) {
+      $RangeDepth--
+    }
+    $CurrentSpecification.Append($Character) | Out-Null
+  }
+
+  if ($CurrentSpecification.Length) {
+    $Specifications.Add($CurrentSpecification.ToString())
+  }
+  $imfParams.Specification = $Specifications.ToArray()
 }
 
 $imfCommonParams = @{
