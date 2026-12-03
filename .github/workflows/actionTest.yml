@@ -34,9 +34,16 @@ jobs:
             ImportExcel
             TeamViewerPS
             PendingReboot
+            Az.Accounts:[2.0.0, 2.13.2)
       - name: 🧪 Verify ModuleFast Action - Specification
         run: |
           Get-Module -ListAvailable DellBIOSProvider -ErrorAction Stop
+          $AzAccounts = Get-Module -ListAvailable Az.Accounts
+          if (-not ($AzAccounts | Where-Object {
+              $_.Version -GE [version]'2.0.0' -and $_.Version -LT [version]'2.13.2'
+            })) {
+            throw 'No Az.Accounts version matching the inline specification was installed.'
+          }
 
       - name: 🧪 ModuleFast Action - Requires File Detection
         uses: ./
